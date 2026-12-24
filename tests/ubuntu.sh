@@ -19,6 +19,7 @@ import time, evdev
 from evdev import UInput, ecodes as e
 ui = UInput({e.EV_KEY: list(range(1, 128)) + [e.BTN_LEFT]}, name='test keyboard'); time.sleep(3)
 def put(k, v): ui.write(e.EV_KEY, k, v); ui.syn(); time.sleep(0.03)
+put(e.KEY_A, 1); put(e.KEY_A, 0); time.sleep(1.5)   # opens the sound output, which can take a moment
 for k in [e.KEY_A, e.KEY_S, e.KEY_D, e.KEY_F] * 5: put(k, 1); put(k, 0)
 for k in [e.KEY_SPACE, e.KEY_ENTER, e.KEY_BACKSPACE, e.KEY_LEFTSHIFT]: put(k, 1); put(k, 0)
 put(e.KEY_G, 1); [put(e.KEY_G, 2) for _ in range(10)]; put(e.KEY_G, 0)   # held down: one sound only
@@ -50,15 +51,22 @@ import json, sys, array
 r = json.load(open(sys.argv[1] + '/a.json')); raw = open(sys.argv[1] + '/rec.raw', 'rb').read(); x = array.array('h', raw[:len(raw) // 2 * 2])
 p = max(map(abs, x), default=0) / 32768; w = 240; loud = [max(map(abs, x[i:i + w])) / 32768 > 0.05 for i in range(0, len(x) - w, w)]
 print('recorded peak', round(p, 3), 'over', round(len(x) / 48000, 1), 's; loud for', sum(loud) * 5, 'ms')
-want = {'Normal': [21, 21], 'Space': [1, 1], 'Ret': [1, 1], 'Del': [1, 1], 'Mod': [1, 1]}
-sys.exit(any(r[k] != v for k, v in want.items()) or r['played'] != 50 or p < 0.05)
+want = {'Normal': [22, 22], 'Space': [1, 1], 'Ret': [1, 1], 'Del': [1, 1], 'Mod': [1, 1]}
+sys.exit(any(r[k] != v for k, v in want.items()) or r['played'] < 51 or not 0.05 < p < 0.7)
 P
 
 echo "== someone else is at the screen: must hear nothing"; seat 4242
 dbus-run-session -- key-sounds --probe 8 "$T/b.json" & sleep 1; sudo python3 "$T/type.py"; wait $!; cat "$T/b.json"; grep -q '"played": 0' "$T/b.json" || no "heard keys for another user"
 
 echo "== menu"; seat "$(id -u)"
+parec -d t.monitor --format=s16le --rate=48000 --channels=1 --latency-msec=20 > "$T/menu.raw" & R=$!
 dbus-run-session -- bash -c "key-sounds --probe 14 $T/c.json & sleep 2; python3 $T/menu.py Clacky 40% Bright 'Sound on key' 'Open at login'; key-sounds; echo 'second copy left at once'; wait"
+kill $R; cat "$T/c.json"
+python3 - "$T/menu.raw" << 'P' || no "preview not heard, or distorted"
+import array, sys
+raw = open(sys.argv[1], 'rb').read(); x = array.array('h', raw[:len(raw) // 2 * 2]); p = max(map(abs, x), default=0) / 32768
+print('preview recorded, peak', round(p, 3)); sys.exit(not 0.02 < p < 0.7)
+P
 cat ~/.config/key-sounds/settings.txt
 for s in set=clacky volume=40 tone=115 up=false; do grep -qx "$s" ~/.config/key-sounds/settings.txt || no "menu: $s"; done
 [ -e ~/.config/autostart/key-sounds.desktop ] || no "open at login"

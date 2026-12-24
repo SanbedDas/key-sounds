@@ -4,7 +4,7 @@ use keysounds::*;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{OnceLock, mpsc::Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
@@ -18,7 +18,7 @@ static HEARD: [AtomicU32; 10] = [const { AtomicU32::new(0) }; 10];
 
 fn hit(k: Kind, variant: usize, down: bool) {
     HEARD[k as usize * 2 + down as usize].fetch_add(1, Relaxed);
-    if ON.load(Relaxed) && (down || UP.load(Relaxed)) { send(Cmd::Hit(k, variant, down)); }
+    if ON.load(Relaxed) && (down || UP.load(Relaxed)) { send(Cmd::Hit(k, variant, down, Instant::now())); }
 }
 fn send(c: Cmd) { if let Some(a) = AUDIO.get() { let _ = a.send(c); } }
 

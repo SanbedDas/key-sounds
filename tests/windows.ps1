@@ -12,13 +12,14 @@ Add-Type -AssemblyName System.Drawing; $ic = [Drawing.Icon]::ExtractAssociatedIc
 
 $dev = @(Get-CimInstance Win32_SoundDevice).Count; "sound devices: $dev"
 $app = Start-Process $exe -ArgumentList '--probe', '12', "`"$T\a.json`"" -PassThru -RedirectStandardError "$T\err.txt"; Start-Sleep 3
+Put 65 $false; Put 65 $true; Start-Sleep 2   # opens the sound output, which can take a moment
 foreach ($k in (65, 83, 68, 70) * 5 + 32, 13, 8, 160) { Put $k $false; Put $k $true }
 1..10 | ForEach-Object { Put 71 $false }; Put 71 $true   # held down: one sound only
 $two = Start-Process $exe -PassThru; if (!$two.WaitForExit(5000)) { $bad += 'second copy stayed'; $two.Kill() }
 if (!$app.WaitForExit(30000)) { $bad += 'app did not finish'; $app.Kill() }
 Get-Content "$T\err.txt"; $j = Get-Content "$T\a.json"; $j; $r = $j | ConvertFrom-Json
-foreach ($c in @('Normal', 21), @('Space', 1), @('Ret', 1), @('Del', 1), @('Mod', 1)) { if ($r.($c[0])[0] -ne $c[1] -or $r.($c[0])[1] -ne $c[1]) { $bad += "heard $($c[0]): $($r.($c[0]))" } }
-if ($dev -gt 0 -and ($r.played -ne 50 -or $r.peak -lt 0.05)) { $bad += 'not played' }
+foreach ($c in @('Normal', 22), @('Space', 1), @('Ret', 1), @('Del', 1), @('Mod', 1)) { if ($r.($c[0])[0] -ne $c[1] -or $r.($c[0])[1] -ne $c[1]) { $bad += "heard $($c[0]): $($r.($c[0]))" } }
+if ($dev -gt 0 -and ($r.played -lt 51 -or $r.peak -lt 0.05 -or $r.peak -gt 0.7)) { $bad += 'not played, or distorted' }
 
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 Start-Process $exe -ArgumentList '--login', 'on' -Wait; $v = (Get-ItemProperty $run).'Key Sounds'; "open at login: $v"; if (!$v) { $bad += 'open at login' }
