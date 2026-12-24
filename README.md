@@ -6,8 +6,6 @@ Sounds: Mechanical, Clacky, Buckling Spring, Linear, Creamy, Thocky, Soft Dome, 
 
 ## Install
 
-This repository is private, so you need a GitHub account that has access, and you must be signed in to download.
-
 ### Windows 10 or 11
 
 1. Download `KeySounds-Setup.exe` from the [latest release](../../releases/latest).
@@ -39,28 +37,31 @@ For Intel and AMD computers.
 
 ### Mac (macOS 15 or later)
 
-There is no Mac download yet, so you build the app on your own Mac.
+For Apple silicon and Intel Macs.
 
-1. Install Apple's command line tools:
-
-   ```bash
-   xcode-select --install
-   ```
-
-2. Install Rust from [rustup.rs](https://rustup.rs), then open a new terminal window.
-3. On this page, choose **Code → Download ZIP** and open the ZIP.
-4. Build and install. This puts Key Sounds in the Applications folder inside your home folder and starts it:
-
-   ```bash
-   cd ~/Downloads/key-sounds-main
-   zsh mac/build-app.sh
-   ```
-
+1. Download `KeySounds.dmg` from the [latest release](../../releases/latest).
+2. Open it and drag **Key Sounds** onto **Applications**.
+3. Open Key Sounds from Applications. macOS blocks it the first time, because Apple hasn't checked the app. Choose **Done**.
+4. Go to System Settings → Privacy & Security, scroll down to the message about Key Sounds, choose **Open Anyway** and confirm.
 5. Click the keyboard icon in the menu bar, then **Open Settings**, and turn on **Key Sounds** under Input Monitoring. If macOS offers to quit and reopen it, accept.
 6. Click the icon again to choose a sound. If typing is still silent, choose **Restart App**.
 
-**Update:** download the ZIP again and repeat step 4. If typing goes silent, remove Key Sounds from Input Monitoring with the **–** button, add it again with **+**, and restart it. An "Apple Development" certificate in your keychain avoids this.  
-**Remove:** choose **Quit** from the icon, then delete Key Sounds from the Applications folder inside your home folder.
+**Update:** choose **Quit** from the icon, then repeat steps 1 to 4 with the newer file, replacing the old app. If typing goes silent, remove Key Sounds from Input Monitoring with the **–** button, add it again with **+**, and restart it.  
+**Remove:** choose **Quit** from the icon, then move Key Sounds from Applications to the Trash.
+
+<details>
+<summary>Build it yourself instead</summary>
+
+You need Apple's command line tools (`xcode-select --install`) and [Rust](https://rustup.rs). Choose **Code → Download ZIP** on this page, open the ZIP, then run:
+
+```bash
+cd ~/Downloads/key-sounds-main
+zsh mac/build-app.sh
+```
+
+This installs Key Sounds in the Applications folder inside your home folder and starts it. Continue from step 5.
+
+</details>
 
 ### No sound?
 
@@ -89,5 +90,6 @@ To add a sound, add it to `Set` and `INFO` in `src/lib.rs`, then describe its ke
 To release, make the release on GitHub, then attach the tested files:
 
 ```bash
-gh workflow run build.yml -f release=v1.2.1
+gh workflow run build.yml -f release=v1.2.1   # Windows and Ubuntu
+./mac/build-app.sh --dmg && gh release upload v1.2.1 dist/KeySounds.dmg
 ```
