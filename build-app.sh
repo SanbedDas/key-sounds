@@ -1,0 +1,36 @@
+#!/bin/zsh
+# Builds "Key Sounds.app" (menu bar only), installs it in ~/Applications and starts it. --no-open: don't start it.
+# Run outside the Claude sandbox.
+set -e
+DIR="${0:A:h}"; NAME="Key Sounds"; ID=com.keysounds.app; OS=15.0; M="$DIR/mac"
+T="$(mktemp -d "${TMPDIR:-/tmp}/keysounds.XXXX")"; APP="$T/$NAME.app"; INST="$HOME/Applications/$NAME.app"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$T/AppIcon.iconset"
+xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos$OS" "$M/Sounds.swift" "$M/KeySounds.swift" -o "$APP/Contents/MacOS/KeySounds"
+swift "$M/make-icon.swift" "$T/icon.png"
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$T/icon.png" --out "$T/AppIcon.iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$T/icon.png" --out "$T/AppIcon.iconset/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$T/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+cat > "$APP/Contents/Info.plist" << PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$NAME</string>
+  <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>CFBundleIdentifier</key><string>$ID</string>
+  <key>CFBundleExecutable</key><string>KeySounds</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.1</string>
+  <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M%S)</string>
+  <key>LSMinimumSystemVersion</key><string>$OS</string>
+  <key>LSUIElement</key><true/>
+</dict></plist>
+PL
+# the development certificate keeps the Input Monitoring permission across rebuilds; ad-hoc signing would lose it every time
+codesign --force -s "Apple Development" "$APP"
+for p in $(pgrep -x KeySounds); do kill "$p" 2>/dev/null || true; done   # exact name, never a -f pattern
+sleep 0.5; mkdir -p "$HOME/Applications"; rm -rf "$INST"; ditto "$APP" "$INST"; rm -rf "$T"
+[[ "$1" == "--no-open" ]] || open "$INST"
+echo "Installed $INST"
