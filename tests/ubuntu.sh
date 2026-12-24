@@ -55,6 +55,27 @@ want = {'Normal': [22, 22], 'Space': [1, 1], 'Ret': [1, 1], 'Del': [1, 1], 'Mod'
 sys.exit(any(r[k] != v for k, v in want.items()) or r['played'] < 51 or not 0.05 < p < 0.7)
 P
 
+echo "== typing again after a pause, when the sound output has closed"
+cat > "$T/pause.py" << 'P'
+import time
+from evdev import UInput, ecodes as e
+ui = UInput({e.EV_KEY: list(range(1, 128))}, name='test keyboard'); time.sleep(3)
+def tap(k):
+    for v in (1, 0): ui.write(e.EV_KEY, k, v); ui.syn(); time.sleep(0.04)
+tap(e.KEY_A); time.sleep(38); tap(e.KEY_A); time.sleep(1); open('/tmp/again', 'w').close()
+for k in [e.KEY_S, e.KEY_D, e.KEY_F] * 4: tap(k)
+time.sleep(1)
+P
+dbus-run-session -- key-sounds --probe 50 "$T/d.json" & A=$!; sleep 2; sudo python3 "$T/pause.py" & Y=$!
+while [ ! -e /tmp/again ] && kill -0 $Y 2>/dev/null; do sleep 0.1; done
+timeout 3 parec -d t.monitor --format=s16le --rate=48000 --channels=1 --latency-msec=20 > "$T/again.raw"; wait $A; cat "$T/d.json"
+grep -q '"opened": 2' "$T/d.json" || no "the output did not close and open again"
+python3 - "$T/again.raw" << 'P' || no "silent after a pause"
+import array, sys
+raw = open(sys.argv[1], 'rb').read(); x = array.array('h', raw[:len(raw) // 2 * 2]); p = max(map(abs, x), default=0) / 32768
+print('recorded after the pause, peak', round(p, 3)); sys.exit(not 0.05 < p < 0.7)
+P
+
 echo "== someone else is at the screen: must hear nothing"; seat 4242
 dbus-run-session -- key-sounds --probe 8 "$T/b.json" & sleep 1; sudo python3 "$T/type.py"; wait $!; cat "$T/b.json"; grep -q '"played": 0' "$T/b.json" || no "heard keys for another user"
 

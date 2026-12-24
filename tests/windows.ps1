@@ -21,6 +21,14 @@ Get-Content "$T\err.txt"; $j = Get-Content "$T\a.json"; $j; $r = $j | ConvertFro
 foreach ($c in @('Normal', 22), @('Space', 1), @('Ret', 1), @('Del', 1), @('Mod', 1)) { if ($r.($c[0])[0] -ne $c[1] -or $r.($c[0])[1] -ne $c[1]) { $bad += "heard $($c[0]): $($r.($c[0]))" } }
 if ($dev -gt 0 -and ($r.played -lt 51 -or $r.peak -lt 0.05 -or $r.peak -gt 0.7)) { $bad += 'not played, or distorted' }
 
+# typing again after a pause, when the sound output has closed
+$app = Start-Process $exe -ArgumentList '--probe', '46', "`"$T\b.json`"" -PassThru; Start-Sleep 3
+Put 65 $false; Put 65 $true; Start-Sleep 38; Put 65 $false; Put 65 $true; Start-Sleep 1
+foreach ($k in (83, 68, 70) * 4) { Put $k $false; Put $k $true }
+if (!$app.WaitForExit(30000)) { $bad += 'app did not finish'; $app.Kill() }
+$j = Get-Content "$T\b.json"; "after a pause: $j"; $r = $j | ConvertFrom-Json
+if ($dev -gt 0 -and ($r.opened -ne 2 -or $r.peak -lt 0.05)) { $bad += 'silent after a pause' }
+
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 Start-Process $exe -ArgumentList '--login', 'on' -Wait; $v = (Get-ItemProperty $run).'Key Sounds'; "open at login: $v"; if (!$v) { $bad += 'open at login' }
 $live = Start-Process $exe -PassThru; Start-Sleep 2   # uninstall while it is running

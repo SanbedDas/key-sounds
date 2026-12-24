@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 pub enum Cmd { Load(Set, f64, bool), Volume(f32), Hit(Kind, usize, bool, Instant), Preview(bool) }
 
-pub static PEAK: AtomicU32 = AtomicU32::new(0);   // loudest sample played and number of sounds, for --probe
+pub static PEAK: AtomicU32 = AtomicU32::new(0);   // for --probe: loudest sample since the output last opened, number of sounds, times opened
+pub static OPENED: AtomicU32 = AtomicU32::new(0);
 pub static PLAYED: AtomicU32 = AtomicU32::new(0);
 static VOLUME: AtomicU32 = AtomicU32::new(0);
 
@@ -122,5 +123,6 @@ fn build<T: SizedSample + FromSample<f32>>(dev: &cpal::Device, cfg: StreamConfig
             std::thread::sleep(Duration::from_millis(2));
         }
     }, None).and_then(|s| s.play().map(|_| s)).map_err(|e| eprintln!("Key Sounds: {e}")).ok()?;
+    PEAK.store(0, Relaxed); OPENED.fetch_add(1, Relaxed);
     Some(Out { _stream: s, tx, dead })
 }

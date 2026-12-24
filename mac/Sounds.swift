@@ -31,14 +31,14 @@ func render(_ set: SoundSet, _ kind: KeyKind, down: Bool, variant: Int, take: In
 
 final class Player {
     let q = DispatchQueue(label: "keysounds.audio", qos: .userInteractive)
-    let engine = AVAudioEngine(), fmt = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
-    var voices: [AVAudioPlayerNode] = [], next = 0, last = Date.distantPast, bank: [String: AVAudioPCMBuffer] = [:]
+    let fmt = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
+    var engine: AVAudioEngine?, voices: [AVAudioPlayerNode] = [], next = 0, last = Date.distantPast, bank: [String: AVAudioPCMBuffer] = [:], level: Float = 0
     let variants = 10, takes = 3, idle = 30.0
 
     init() {
-        for _ in 0..<20 { let v = AVAudioPlayerNode(); engine.attach(v); engine.connect(v, to: engine.mainMixerNode, format: fmt); voices.append(v) }
-        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
-            self?.q.async { self?.engine.stop() }   // output changed (headphones): the next key starts it again
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] n in
+            let changed = n.object as? AVAudioEngine
+            self?.q.async { if let self, changed === self.engine { self.stop() } }   // output changed (headphones): the next key opens the new one
         }
     }
 
@@ -56,7 +56,7 @@ final class Player {
         }
     }
 
-    func volume(_ v: Double) { q.async { self.engine.mainMixerNode.outputVolume = Float(v * v) } }
+    func volume(_ v: Double) { q.async { self.level = Float(v * v); self.engine?.mainMixerNode.outputVolume = self.level } }
 
     func hit(_ code: Int, down: Bool) {
         q.async { [self] in
@@ -69,21 +69,26 @@ final class Player {
         }
     }
 
-    // The engine stops after 30 s without typing, so it never keeps the Mac awake.
+    // The engine goes away after 30 s without typing, so it never keeps the Mac awake. Each start makes a new one:
+    // an engine that is stopped and started again runs but plays silence.
     private func start() -> Bool {
-        if engine.isRunning { return true }
-        engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
+        if engine?.isRunning == true { return true }
+        stop()
+        let e = AVAudioEngine()
+        for _ in 0..<20 { let v = AVAudioPlayerNode(); e.attach(v); e.connect(v, to: e.mainMixerNode, format: fmt); voices.append(v) }
+        e.mainMixerNode.outputVolume = level
         var frames: UInt32 = 128
-        if let u = engine.outputNode.audioUnit { AudioUnitSetProperty(u, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0, &frames, 4) }
-        do { try engine.start() } catch { NSLog("Key Sounds: audio did not start: \(error)"); return false }
+        if let u = e.outputNode.audioUnit { AudioUnitSetProperty(u, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0, &frames, 4) }
+        do { try e.start() } catch { NSLog("Key Sounds: audio did not start: \(error)"); return false }
         voices.forEach { $0.play() }
-        last = Date(); checkIdle()
+        engine = e; last = Date(); checkIdle(e)
         return true
     }
-    private func checkIdle() {
+    func stop() { engine?.stop(); engine = nil; voices = []; next = 0 }
+    private func checkIdle(_ e: AVAudioEngine) {
         q.asyncAfter(deadline: .now() + 5) { [self] in
-            guard engine.isRunning else { return }
-            if Date().timeIntervalSince(last) > idle { engine.stop() } else { checkIdle() }
+            guard engine === e else { return }
+            if Date().timeIntervalSince(last) > idle { stop() } else { checkIdle(e) }
         }
     }
 }

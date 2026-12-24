@@ -161,11 +161,22 @@ struct KeySoundsApp: App {
             try! AVAudioFile(forWriting: URL(fileURLWithPath: "\(dir)/\(s.id)-\(k)-\(d ? "down" : "up").wav"), settings: f.settings).write(from: b)
         } } }
     }
+    // Types quietly, measures what comes out, and does it again after a stop and after a real 30 s pause.
     static func audioTest() {
-        let p = Player(); p.volume(0)
-        for s in SoundSet.all { let t = Date(); p.load(s, pitch: 1, bell: true); p.q.sync {}; print(s.name, "made in", Int(Date().timeIntervalSince(t) * 1000), "ms") }
-        for i in 0..<40 { let t = Date(); p.hit(i, down: true); p.q.sync {}; if i < 3 { print("hit", i, Int(Date().timeIntervalSince(t) * 1000), "ms") }; usleep(30000) }
-        print("running", p.engine.isRunning, "output latency", Int(p.engine.outputNode.presentationLatency * 1000), "ms")
+        let p = Player(); var peak: Float = 0, ok = true
+        p.volume(0.1); p.load(.find("thock"), pitch: 1, bell: true)
+        for (name, before) in [("first", {}), ("after a stop", { p.q.sync { p.stop() } }), ("after a pause", { sleep(37) })] as [(String, () -> Void)] {
+            before(); let paused = p.q.sync { p.engine == nil }, t = Date()
+            p.hit(0, down: true); p.q.sync {}
+            let ms = Int(Date().timeIntervalSince(t) * 1000)
+            p.q.sync { p.engine!.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { b, _ in
+                for c in 0..<Int(b.format.channelCount) { for i in 0..<Int(b.frameLength) { peak = max(peak, abs(b.floatChannelData![c][i])) } } } }
+            usleep(200000); peak = 0
+            for i in 0..<8 { p.hit(i, down: true); usleep(60000) }
+            p.q.sync {}; usleep(200000)
+            print(name, "- was closed:", paused, "- opened in", ms, "ms - loudest sample", peak); ok = ok && paused && peak > 0.001
+        }
+        print(ok ? "all played" : "FAILED"); exit(ok ? 0 : 1)
     }
     @MainActor static func shot(_ path: String) {
         _ = NSApplication.shared
