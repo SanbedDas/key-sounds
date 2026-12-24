@@ -93,3 +93,7 @@ To release, make the release on GitHub, then attach the tested files:
 gh workflow run build.yml -f release=v1.2.1   # Windows and Ubuntu
 ./mac/build-app.sh --dmg && gh release upload v1.2.1 dist/KeySounds.dmg
 ```
+
+## License
+
+[MIT](LICENSE)
