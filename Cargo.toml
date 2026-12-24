@@ -1,0 +1,37 @@
+[package]
+name = "key-sounds"
+version = "1.2.0"
+edition = "2024"
+default-run = "key-sounds"
+
+[lib]
+name = "keysounds"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "key-sounds"
+path = "src/main.rs"
+
+[[bin]]
+name = "key-sounds-listen"
+path = "src/listen.rs"
+
+# the Mac build uses only the library, which needs nothing else
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+cpal = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = { version = "0.29", default-features = false }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.29", default-features = false, features = ["ksni"] }
+libc = "0.2"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

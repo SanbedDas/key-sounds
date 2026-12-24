@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Key Sounds
+Comment=Keyboard sounds as you type
+Exec=key-sounds
+Icon=key-sounds
+Categories=Utility;
+Keywords=keyboard;typing;sound;mechanical;typewriter;

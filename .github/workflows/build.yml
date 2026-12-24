@@ -1,0 +1,69 @@
+# Builds the Windows installer and the Ubuntu package and tests both by typing on them.
+# Run by hand with a release tag, it also attaches the tested files to that release.
+name: Windows and Ubuntu
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release tag to attach the files to (empty: none)'
+        default: ''
+  push:
+    branches: [main]
+    paths: ['src/**', 'linux/**', 'windows/**', 'tests/**', 'Cargo.*', 'build.rs', '.github/workflows/build.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable && rustc --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev pkg-config > /dev/null && linux/build-deb.sh
+      - name: Test on Ubuntu
+        if: runner.os == 'Linux'
+        run: tests/ubuntu.sh
+
+      - name: Build for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked; if ($LASTEXITCODE) { exit 1 }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 2 }
+          & $iscc /Q windows\installer.iss; if ($LASTEXITCODE) { exit 1 }
+      - name: Add a virtual sound device   # another project's driver, so never on a run that publishes files
+        if: runner.os == 'Windows' && !inputs.release
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          git clone -q https://github.com/LABSN/sound-ci-helpers "$env:RUNNER_TEMP\snd"; cd "$env:RUNNER_TEMP\snd"; git checkout -q 19599c3a177e6420c061a473b5aa63d1bc73c925
+          powershell -ExecutionPolicy Bypass -File windows/setup_sound.ps1
+      - name: Test on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: tests/windows.ps1
+
+      - name: Attach to the release
+        if: inputs.release != '' && matrix.os != 'ubuntu-latest'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release }}" ${{ runner.os == 'Windows' && 'dist/KeySounds-Setup.exe' || 'dist/KeySounds.deb' }} --clobber -R "${{ github.repository }}"

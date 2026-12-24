@@ -2,10 +2,12 @@
 # Builds "Key Sounds.app" (menu bar only), installs it in ~/Applications and starts it. --no-open: don't start it.
 # Run outside the Claude sandbox.
 set -e
-DIR="${0:A:h}"; NAME="Key Sounds"; ID=com.keysounds.app; OS=15.0; M="$DIR/mac"
+V="$(sed -n 's/^version = "\(.*\)"/\1/p' "${0:A:h:h}/Cargo.toml" | head -1)"
+M="${0:A:h}"; DIR="${M:h}"; NAME="Key Sounds"; ID=com.keysounds.app; OS=15.0
 T="$(mktemp -d "${TMPDIR:-/tmp}/keysounds.XXXX")"; APP="$T/$NAME.app"; INST="$HOME/Applications/$NAME.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$T/AppIcon.iconset"
-xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos$OS" "$M/Sounds.swift" "$M/KeySounds.swift" -o "$APP/Contents/MacOS/KeySounds"
+cd "$DIR"; MACOSX_DEPLOYMENT_TARGET=$OS cargo build --release --lib   # the sounds
+xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos$OS" -import-objc-header "$M/keysounds.h" "$M/Sounds.swift" "$M/KeySounds.swift" "$DIR/target/release/libkeysounds.a" -o "$APP/Contents/MacOS/KeySounds"
 swift "$M/make-icon.swift" "$T/icon.png"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$T/icon.png" --out "$T/AppIcon.iconset/icon_${s}x${s}.png" >/dev/null
@@ -22,7 +24,7 @@ cat > "$APP/Contents/Info.plist" << PL
   <key>CFBundleExecutable</key><string>KeySounds</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1</string>
+  <key>CFBundleShortVersionString</key><string>$V</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M%S)</string>
   <key>LSMinimumSystemVersion</key><string>$OS</string>
   <key>LSUIElement</key><true/>

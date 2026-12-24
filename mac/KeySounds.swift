@@ -44,7 +44,7 @@ final class Model: ObservableObject {
     let d = UserDefaults.standard, player = Player()
     lazy var keys = Keys { [weak self] c, down in guard let self, down || self.up else { return }; self.player.hit(c, down: down) }
     @Published var on: Bool { didSet { d.set(on, forKey: "on"); keys.enable(on) } }
-    @Published var set: SoundSet { didSet { d.set(set.rawValue, forKey: "set"); reload() } }
+    @Published var set: SoundSet { didSet { d.set(set.id, forKey: "set"); reload() } }
     @Published var volume: Double { didSet { d.set(volume, forKey: "volume"); player.volume(volume) } }
     @Published var pitch: Double { didSet { d.set(pitch, forKey: "pitch") } }
     @Published var up: Bool { didSet { d.set(up, forKey: "up") } }
@@ -54,7 +54,7 @@ final class Model: ObservableObject {
 
     init() {
         d.register(defaults: ["on": true, "set": "thock", "volume": 0.7, "pitch": 1.0, "up": true, "bell": true])
-        on = d.bool(forKey: "on"); set = SoundSet(rawValue: d.string(forKey: "set")!) ?? .thock
+        on = d.bool(forKey: "on"); set = .find(d.string(forKey: "set")!)
         volume = d.double(forKey: "volume"); pitch = d.double(forKey: "pitch"); up = d.bool(forKey: "up"); bell = d.bool(forKey: "bell")
         player.volume(volume); reload()
     }
@@ -97,13 +97,13 @@ struct Panel: View {
                 }
             }
             VStack(spacing: 2) {
-                ForEach(SoundSet.allCases) { s in
+                ForEach(SoundSet.all) { s in
                     Button { m.set = s; m.preview() } label: {
                         HStack {
                             Image(systemName: "checkmark").fontWeight(.semibold).opacity(m.set == s ? 1 : 0)
-                            Text(s.info.name)
+                            Text(s.name)
                             Spacer()
-                            Text(s.info.note).font(.caption).foregroundStyle(.secondary)
+                            Text(s.note).font(.caption).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
                         .background(m.set == s ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 7))
@@ -154,16 +154,16 @@ struct KeySoundsApp: App {
     }
     static func renderAll(_ dir: String) {
         let f = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
-        for s in SoundSet.allCases { for k in KeyKind.allCases { for d in [true, false] {
+        for s in SoundSet.all { for k in KeyKind.allCases { for d in [true, false] {
             let x = render(s, k, down: d, variant: 0, take: 0, pitch: 1, bell: true)
             let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(x.count))!; b.frameLength = b.frameCapacity
             for i in x.indices { b.floatChannelData![0][i] = x[i] }
-            try! AVAudioFile(forWriting: URL(fileURLWithPath: "\(dir)/\(s)-\(k)-\(d ? "down" : "up").wav"), settings: f.settings).write(from: b)
+            try! AVAudioFile(forWriting: URL(fileURLWithPath: "\(dir)/\(s.id)-\(k)-\(d ? "down" : "up").wav"), settings: f.settings).write(from: b)
         } } }
     }
     static func audioTest() {
         let p = Player(); p.volume(0)
-        for s in SoundSet.allCases { let t = Date(); p.load(s, pitch: 1, bell: true); p.q.sync {}; print(s, "made in", Int(Date().timeIntervalSince(t) * 1000), "ms") }
+        for s in SoundSet.all { let t = Date(); p.load(s, pitch: 1, bell: true); p.q.sync {}; print(s.name, "made in", Int(Date().timeIntervalSince(t) * 1000), "ms") }
         for i in 0..<40 { let t = Date(); p.hit(i, down: true); p.q.sync {}; if i < 3 { print("hit", i, Int(Date().timeIntervalSince(t) * 1000), "ms") }; usleep(30000) }
         print("running", p.engine.isRunning, "output latency", Int(p.engine.outputNode.presentationLatency * 1000), "ms")
     }
