@@ -10,7 +10,7 @@ L=/usr/libexec/key-sounds/key-sounds-listen; stat -c '%A %U:%G' $L
 [ "$(stat -c '%a %U:%G' $L)" = "2755 root:input" ] || no "key reader permissions"
 
 sudo modprobe uinput || { sudo -E apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null; sudo modprobe uinput; }
-pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=t > /dev/null; pactl set-default-sink t
+pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=t norewinds=1 > /dev/null 
 printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
 seat() { sudo mkdir -p /run/systemd/seats; echo "ACTIVE_UID=$1" | sudo tee /run/systemd/seats/seat0 > /dev/null; }
 
@@ -70,7 +70,7 @@ dbus-run-session -- key-sounds --probe 50 "$T/d.json" & A=$!; sleep 2; sudo pyth
 while [ ! -e /tmp/again ] && kill -0 $Y 2>/dev/null; do sleep 0.1; done
 timeout 3 parec -d t.monitor --format=s16le --rate=48000 --channels=1 --latency-msec=20 > "$T/again.raw"; wait $A; cat "$T/d.json"
 grep -q '"opened": 2' "$T/d.json" || no "the output did not close and open again"
-python3 - "$T/again.raw" << 'P' || no "silent after a pause"
+python3 - "$T/again.raw" << 'P' || no "silent or distorted after a pause"
 import array, sys
 raw = open(sys.argv[1], 'rb').read(); x = array.array('h', raw[:len(raw) // 2 * 2]); p = max(map(abs, x), default=0) / 32768
 print('recorded after the pause, peak', round(p, 3)); sys.exit(not 0.05 < p < 0.7)

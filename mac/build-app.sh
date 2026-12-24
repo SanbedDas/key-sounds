@@ -1,6 +1,5 @@
 #!/bin/zsh
 # Builds "Key Sounds.app" (menu bar only), installs it in ~/Applications and starts it. --no-open: don't start it.
-# Run outside the Claude sandbox.
 set -e
 V="$(sed -n 's/^version = "\(.*\)"/\1/p' "${0:A:h:h}/Cargo.toml" | head -1)"
 M="${0:A:h}"; DIR="${M:h}"; NAME="Key Sounds"; ID=com.keysounds.app; OS=15.0
@@ -30,9 +29,13 @@ cat > "$APP/Contents/Info.plist" << PL
   <key>LSUIElement</key><true/>
 </dict></plist>
 PL
-# the development certificate keeps the Input Monitoring permission across rebuilds; ad-hoc signing would lose it every time
-codesign --force -s "Apple Development" "$APP"
-for p in $(pgrep -x KeySounds); do kill "$p" 2>/dev/null || true; done   # exact name, never a -f pattern
+# a development certificate keeps the Input Monitoring permission across rebuilds; without one, macOS asks again after each build
+if security find-identity -v -p codesigning | grep -q "Apple Development"; then SIGN="Apple Development"; else SIGN=-; fi
+codesign --force -s "$SIGN" "$APP"
+for p in $(pgrep -x KeySounds); do   # stop the installed copy only
+  [[ "$(ps -p "$p" -o comm=)" == "$INST/Contents/MacOS/KeySounds" ]] && { kill "$p" 2>/dev/null || true; }
+done
 sleep 0.5; mkdir -p "$HOME/Applications"; rm -rf "$INST"; ditto "$APP" "$INST"; rm -rf "$T"
 [[ "$1" == "--no-open" ]] || open "$INST"
 echo "Installed $INST"
+[[ "$SIGN" != - ]] || echo "If you updated: remove Key Sounds from Input Monitoring and add it again, as macOS sees each build as a new app."

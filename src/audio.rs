@@ -9,13 +9,14 @@ use std::time::{Duration, Instant};
 
 pub enum Cmd { Load(Set, f64, bool), Volume(f32), Hit(Kind, usize, bool, Instant), Preview(bool) }
 
-pub static PEAK: AtomicU32 = AtomicU32::new(0);   // for --probe: loudest sample since the output last opened, number of sounds, times opened
+pub static PEAK: AtomicU32 = AtomicU32::new(0);   // for --probe: loudest sample since the output last opened, number of sounds, times opened, longest wait in ms between requests for sound
+pub static WAITED: AtomicU32 = AtomicU32::new(0);
 pub static OPENED: AtomicU32 = AtomicU32::new(0);
 pub static PLAYED: AtomicU32 = AtomicU32::new(0);
 static VOLUME: AtomicU32 = AtomicU32::new(0);
 
 type Sound = Arc<[f32]>;
-struct Voice { b: Sound, pos: f64, gain: f32 }
+struct Voice { b: Sound, pos: f64, gain: f32, at: Instant }
 struct Out { _stream: Stream, tx: Sender<Voice>, dead: Arc<AtomicBool> }
 
 pub fn start() -> Sender<Cmd> {
@@ -41,7 +42,7 @@ fn run(rx: Receiver<Cmd>) {
         let v = if k == Kind::Normal { v % VARIANTS } else { 0 };
         if let (Some(o), Some(b)) = (out.as_ref(), bank.get(index(k, down, v, take))) {
             PLAYED.fetch_add(1, Relaxed);
-            let _ = o.tx.send(Voice { b: b.clone(), pos: 0.0, gain });
+            let _ = o.tx.send(Voice { b: b.clone(), pos: 0.0, gain, at: Instant::now() });
         }
     };
     loop {
@@ -93,10 +94,12 @@ fn build<T: SizedSample + FromSample<f32>>(dev: &cpal::Device, cfg: StreamConfig
     let (tx, rx) = channel::<Voice>();
     let (dead, fails) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(0)));
     let (d, f, step, ch) = (dead.clone(), fails.clone(), SR / cfg.sample_rate as f64, cfg.channels as usize);
-    let mut voices: Vec<Voice> = Vec::with_capacity(32);
+    let (mut voices, mut called): (Vec<Voice>, Instant) = (Vec::with_capacity(32), Instant::now());
     let s = dev.build_output_stream::<T, _, _>(cfg, move |data, _| {
         fails.store(0, Relaxed);
+        WAITED.fetch_max(called.elapsed().as_millis() as u32, Relaxed); called = Instant::now();
         while let Ok(v) = rx.try_recv() {
+            if v.at.elapsed().as_millis() > 150 { continue; }   // waited for a sleeping output to wake: too late, and all at once would be loud
             if voices.len() == 20 { voices.remove(0); }
             voices.push(v);
         }
@@ -123,6 +126,6 @@ fn build<T: SizedSample + FromSample<f32>>(dev: &cpal::Device, cfg: StreamConfig
             std::thread::sleep(Duration::from_millis(2));
         }
     }, None).and_then(|s| s.play().map(|_| s)).map_err(|e| eprintln!("Key Sounds: {e}")).ok()?;
-    PEAK.store(0, Relaxed); OPENED.fetch_add(1, Relaxed);
+    PEAK.store(0, Relaxed); WAITED.store(0, Relaxed); OPENED.fetch_add(1, Relaxed);
     Some(Out { _stream: s, tx, dead })
 }

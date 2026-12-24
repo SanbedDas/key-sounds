@@ -4,27 +4,75 @@ Plays a keyboard sound on every key you press, on Mac, Windows and Ubuntu.
 
 Sounds: Mechanical, Clacky, Buckling Spring, Linear, Creamy, Thocky, Soft Dome, Low Profile, Typewriter, Electric Typewriter. They are all generated in `src/lib.rs`; there are no recordings.
 
-The app reads only which key was pressed, to pick a sound. It keeps and sends nothing.
-
 ## Install
 
-**Windows 10 or 11:** run `KeySounds-Setup.exe` from the [latest release](../../releases/latest). It isn't signed, so Windows may warn you: choose More info, then Run anyway. The icon appears near the clock, sometimes behind the ^ arrow.
+This repository is private, so you need a GitHub account that has access, and you must be signed in to download.
 
-**Ubuntu 22.04 or later:** download `KeySounds.deb` from the [latest release](../../releases/latest), then:
+### Windows 10 or 11
 
-```bash
-sudo apt install ./KeySounds.deb
-```
+1. Download `KeySounds-Setup.exe` from the [latest release](../../releases/latest).
+2. Open it. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The app isn't signed, so Windows doesn't recognise it.
+3. Finish the installer and leave **Start Key Sounds** ticked. It doesn't need an administrator password.
+4. Find the orange key icon near the clock. If you don't see it, click the **^** arrow.
+5. Click the icon to choose a sound.
 
-Open Key Sounds from the app list. The icon appears in the top bar.
+**Update:** run the newer installer over the old one.  
+**Remove:** Settings → Apps → Installed apps → Key Sounds → Uninstall.
 
-**Mac (macOS 15 or later):** needs Rust, Xcode's command line tools and an "Apple Development" signing certificate, which keeps the permission below across rebuilds.
+### Ubuntu 22.04 or later
 
-```bash
-./mac/build-app.sh
-```
+For Intel and AMD computers.
 
-Then turn on Key Sounds in System Settings → Privacy & Security → Input Monitoring.
+1. Download `KeySounds.deb` from the [latest release](../../releases/latest).
+2. Open a terminal and run:
+
+   ```bash
+   cd ~/Downloads
+   sudo apt install ./KeySounds.deb
+   ```
+
+3. Open **Key Sounds** from the app list.
+4. Click the orange key icon in the top bar to choose a sound.
+
+**Update:** install the newer `KeySounds.deb` the same way, then quit Key Sounds from its menu and open it again.  
+**Remove:** `sudo apt remove key-sounds`
+
+### Mac (macOS 15 or later)
+
+There is no Mac download yet, so you build the app on your own Mac.
+
+1. Install Apple's command line tools:
+
+   ```bash
+   xcode-select --install
+   ```
+
+2. Install Rust from [rustup.rs](https://rustup.rs), then open a new terminal window.
+3. On this page, choose **Code → Download ZIP** and open the ZIP.
+4. Build and install. This puts Key Sounds in the Applications folder inside your home folder and starts it:
+
+   ```bash
+   cd ~/Downloads/key-sounds-main
+   zsh mac/build-app.sh
+   ```
+
+5. Click the keyboard icon in the menu bar, then **Open Settings**, and turn on **Key Sounds** under Input Monitoring. If macOS offers to quit and reopen it, accept.
+6. Click the icon again to choose a sound. If typing is still silent, choose **Restart App**.
+
+**Update:** download the ZIP again and repeat step 4. If typing goes silent, remove Key Sounds from Input Monitoring with the **–** button, add it again with **+**, and restart it. An "Apple Development" certificate in your keychain avoids this.  
+**Remove:** choose **Quit** from the icon, then delete Key Sounds from the Applications folder inside your home folder.
+
+### No sound?
+
+- Choose a sound from the icon. You should hear a short preview.
+- If you don't, check the volume, both in Key Sounds and on the computer.
+- If you hear the preview but not your typing, check that Key Sounds is turned on. On a Mac, also check step 5.
+
+The first key after a pause can sound slightly late, because the app closes its sound output after 30 seconds without typing.
+
+## Privacy
+
+Key Sounds uses each key press only to pick a sound. It saves and sends nothing you type. On Ubuntu, a small helper reads the keyboard and tells the app only what kind of key was pressed, never which letter.
 
 ## Code
 
@@ -41,5 +89,5 @@ To add a sound, add it to `Set` and `INFO` in `src/lib.rs`, then describe its ke
 To release, make the release on GitHub, then attach the tested files:
 
 ```bash
-gh workflow run build.yml -f release=v1.2.0
+gh workflow run build.yml -f release=v1.2.1
 ```

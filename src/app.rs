@@ -117,7 +117,7 @@ pub fn run(probe: Option<(u64, String)>) {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(secs));
             let n: Vec<String> = KINDS.iter().map(|k| format!("\"{k:?}\": [{}, {}]", HEARD[*k as usize * 2 + 1].load(Relaxed), HEARD[*k as usize * 2].load(Relaxed))).collect();
-            let t = format!("{{{}, \"played\": {}, \"peak\": {:.3}, \"opened\": {}}}\n", n.join(", "), audio::PLAYED.load(Relaxed), f32::from_bits(audio::PEAK.load(Relaxed)), audio::OPENED.load(Relaxed));
+            let t = format!("{{{}, \"played\": {}, \"peak\": {:.3}, \"opened\": {}, \"waited\": {}}}\n", n.join(", "), audio::PLAYED.load(Relaxed), f32::from_bits(audio::PEAK.load(Relaxed)), audio::OPENED.load(Relaxed), audio::WAITED.load(Relaxed));
             std::fs::write(file, t).unwrap();
             std::process::exit(0);
         });
